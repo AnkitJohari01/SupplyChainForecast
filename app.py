@@ -594,6 +594,7 @@
 
 
 
+<<<<<<< HEAD
 # # app.py - Fully updated: preserves original logic + uses chat_with_data as primary SmartBot backend
 # import re
 # import os
@@ -1349,6 +1350,9 @@
 
 # app.py - Fully integrated, resilient version
 # Preserves original upload + forecast logic and integrates Data Query Agent + AutoGen agents + FAISS/RAG.
+=======
+# app.py - Fully updated: preserves original logic + uses chat_with_data as primary SmartBot backend
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 import re
 import os
 import warnings
@@ -1358,6 +1362,10 @@ warnings.filterwarnings("ignore", category=UserWarning)
 import io, zipfile, gzip, json, chardet, base64, traceback, inspect
 from io import BytesIO
 from datetime import datetime, timedelta
+<<<<<<< HEAD
+=======
+import dateutil.parser
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 
 import streamlit as st
 import pandas as pd
@@ -1379,6 +1387,7 @@ import pdfplumber
 from PIL import Image
 import pytesseract
 
+<<<<<<< HEAD
 # --- Try to import rag_helper functions (support multiple naming variants) ---
 # We'll try to import common functions used across versions and provide fallbacks if missing.
 try:
@@ -1635,6 +1644,37 @@ if call_openrouter_llm is None:
     else:
         def call_openrouter_llm(question, context_text, api_key=None):
             return f"❌ No LLM available to answer the question. Missing llm_helper or OpenAI client."
+=======
+# RAG helper - your module (assumes it's in same folder)
+from rag_helper import build_faiss_index, retrieve_similar
+
+# OpenAI client for fallback LLM usage (kept as fallback)
+from openai import OpenAI
+
+# Try to import your chat helper (chat_interface.py)
+chat_with_data = None
+_chat_module_name = None
+try:
+    from chat_interface import chat_with_data as _cw
+    chat_with_data = _cw
+    _chat_module_name = "chat_interface"
+except Exception:
+    chat_with_data = None
+    _chat_module_name = None
+
+# Try autogen detection (we won't use it as primary if chat_with_data exists)
+autogen_available = False
+try:
+    import autogen
+    autogen_available = True
+except Exception:
+    autogen_available = False
+
+# Load .env and plotting defaults
+load_dotenv()
+pio.templates.default = "plotly_white"
+os.environ["AUTOGEN_USE_DOCKER"] = "False"
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 
 # ---------------- small helpers ----------------
 def clean_response_text(text):
@@ -1650,10 +1690,19 @@ def clean_response_text(text):
                     text = json.dumps(text)
                 except Exception:
                     text = "<unserializable response>"
+<<<<<<< HEAD
         # Remove common autogen residues
         text = re.sub(r"<autogen\.io\.run_response\.RunResponse object at 0x[0-9a-fA-F]+>", "", text)
         text = text.strip()
         if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
+=======
+        # Remove common autogen RunResponse textual residues
+        text = re.sub(r"<autogen\.io\.run_response\.RunResponse object at 0x[0-9a-fA-F]+>", "", text)
+        text = text.strip()
+        # Remove balanced wrapping quotes accidentally added
+        if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
+            # only strip when looks like program output
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
             text = text[1:-1].strip()
         return text
     except Exception:
@@ -1662,13 +1711,23 @@ def clean_response_text(text):
         except Exception:
             return "<error cleaning response>"
 
+<<<<<<< HEAD
 def extract_autogen_text(resp):
     # reuse earlier robust extractor logic (slightly simplified)
+=======
+# ---------------- Extract readable text from AutoGen / RunResponse-like objects ----------------
+def extract_autogen_text(resp):
+    """
+    Convert AutoGen RunResponse-like objects to plain string.
+    Handles attributes like: output_text, output, content, message, choices, messages, etc.
+    """
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
     try:
         if resp is None:
             return ""
         if isinstance(resp, str):
             return resp
+<<<<<<< HEAD
         if isinstance(resp, dict):
             for k in ("output", "content", "text", "message"):
                 if k in resp and isinstance(resp[k], str):
@@ -1676,11 +1735,73 @@ def extract_autogen_text(resp):
             return json.dumps(resp)
         if hasattr(resp, "output_text"):
             return getattr(resp, "output_text")
+=======
+
+        # Common: resp.output_text
+        if hasattr(resp, "output_text") and getattr(resp, "output_text"):
+            return str(getattr(resp, "output_text")).strip()
+
+        # Common: resp.output
+        if hasattr(resp, "output") and getattr(resp, "output"):
+            out = getattr(resp, "output")
+            if isinstance(out, str):
+                return out.strip()
+            if isinstance(out, dict):
+                for k in ("text", "content", "answer", "message"):
+                    if k in out and isinstance(out[k], str):
+                        return out[k].strip()
+                return json.dumps(out)
+            if isinstance(out, (list, tuple)):
+                return " ".join([str(x) for x in out])
+
+        # message or content
+        if hasattr(resp, "message") and getattr(resp, "message"):
+            msg = getattr(resp, "message")
+            if isinstance(msg, str):
+                return msg.strip()
+            if isinstance(msg, dict):
+                for k in ("content", "text"):
+                    if k in msg and isinstance(msg[k], str):
+                        return msg[k].strip()
+                return json.dumps(msg)
+
+        if hasattr(resp, "content") and getattr(resp, "content"):
+            c = getattr(resp, "content")
+            if isinstance(c, str):
+                return c.strip()
+            if isinstance(c, (list, tuple)):
+                parts = []
+                for item in c:
+                    if isinstance(item, dict):
+                        for k in ("content", "text"):
+                            if k in item and isinstance(item[k], str):
+                                parts.append(item[k])
+                    elif isinstance(item, str):
+                        parts.append(item)
+                    else:
+                        parts.append(str(item))
+                return " ".join(parts)
+            return json.dumps(c)
+
+        # messages list
+        if hasattr(resp, "messages"):
+            msgs = getattr(resp, "messages")
+            if isinstance(msgs, (list, tuple)) and len(msgs) > 0:
+                last = msgs[-1]
+                if isinstance(last, dict):
+                    for k in ("content", "text", "message"):
+                        if k in last and isinstance(last[k], str):
+                            return last[k].strip()
+                return str(last)
+
+        # choices like OpenAI
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
         if hasattr(resp, "choices"):
             try:
                 ch = getattr(resp, "choices")
                 if isinstance(ch, (list, tuple)) and len(ch) > 0:
                     first = ch[0]
+<<<<<<< HEAD
                     if isinstance(first, dict) and "message" in first and "content" in first["message"]:
                         return first["message"]["content"]
             except Exception:
@@ -1688,6 +1809,32 @@ def extract_autogen_text(resp):
         return str(resp)
     except Exception:
         return str(resp)
+=======
+                    if isinstance(first, dict):
+                        if "message" in first and isinstance(first["message"], dict) and "content" in first["message"]:
+                            return first["message"]["content"].strip()
+                        if "text" in first:
+                            return first["text"].strip()
+                    elif hasattr(first, "message") and hasattr(first.message, "content"):
+                        return first.message.content.strip()
+            except Exception:
+                pass
+
+        # dict fallback
+        if isinstance(resp, dict):
+            for k in ("output", "content", "text", "message"):
+                if k in resp and isinstance(resp[k], str):
+                    return resp[k].strip()
+            return json.dumps(resp)
+
+        # fallback to str()
+        return str(resp)
+    except Exception:
+        try:
+            return str(resp)
+        except Exception:
+            return "ERROR: Could not extract agent response."
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 
 # ---------------- PDF Creation (unchanged) ----------------
 def create_pdf(store_name, dept_name, forecast_tail, bullets, filename):
@@ -1892,6 +2039,7 @@ def summarize_dataset(df):
 def try_direct_lookup(df, query):
     """
     Advanced programmatic lookup returning a direct answer string if possible.
+<<<<<<< HEAD
     Tries to find store/department/date patterns and return aggregate.
     """
     try:
@@ -1955,13 +2103,109 @@ def try_direct_lookup(df, query):
     except Exception:
         return None
 
+=======
+    """
+    store_match = re.search(r"store[_\s-]*([0-9a-zA-Z]+)", query, re.IGNORECASE)
+    dept_match = re.search(r"depart(?:ment)?[_\s-]*([a-zA-Z0-9]+)", query, re.IGNORECASE)
+    date_match = re.search(r"(\d{4}[-/]\d{2}[-/]\d{2})", query)
+
+    if not date_match:
+        return None
+
+    date_val = pd.to_datetime(date_match.group(1), errors="coerce")
+    if date_val is pd.NaT:
+        return None
+
+    df_copy = df.copy()
+    store_col = next((c for c in df_copy.columns if "store" in c.lower()), None)
+    dept_col = next((c for c in df_copy.columns if "dept" in c.lower() or "department" in c.lower()), None)
+    date_col = next((c for c in df_copy.columns if "date" in c.lower() or "ds" in c.lower()), None)
+    sales_col = next((c for c in df_copy.columns if "sales" in c.lower() or "amount" in c.lower() or "revenue" in c.lower()), None)
+
+    # If we cannot detect these, give up to LLM (we want dynamic detection but still need basic columns)
+    if not (date_col and sales_col):
+        return None
+
+    # Normalize and filter
+    try:
+        df_copy[date_col] = pd.to_datetime(df_copy[date_col], errors="coerce")
+    except Exception:
+        pass
+
+    if store_col:
+        df_copy[store_col] = df_copy[store_col].astype(str).str.lower().str.replace(r"[_\s-]+", "", regex=True)
+    if dept_col:
+        df_copy[dept_col] = df_copy[dept_col].astype(str).str.lower().str.replace(r"[_\s-]+", "", regex=True)
+
+    store_query = store_match.group(1).lower().replace("_", "").replace("-", "") if store_match else None
+    dept_query = dept_match.group(1).lower().replace("_", "").replace("-", "") if dept_match else None
+
+    filtered = df_copy[df_copy[date_col] == date_val]
+
+    if store_query and store_col:
+        filtered = filtered[filtered[store_col].str.contains(store_query, na=False)]
+    if dept_query and dept_col:
+        filtered = filtered[filtered[dept_col].str.contains(dept_query, na=False)]
+
+    if not filtered.empty:
+        try:
+            val = filtered[sales_col].sum()
+            store_name = store_match.group(1).upper() if store_match else "All Stores"
+            dept_name = dept_match.group(1).capitalize() if dept_match else "All Departments"
+            return f"📊 On {date_val.date()}, total sales for **{dept_name}** in **{store_name}** was **{val:.2f}** ({len(filtered)} records)."
+        except Exception:
+            return None
+
+    return None
+
+# ---------------- OpenRouter/OpenAI fallback wrapper (kept) ----------------
+API_KEY = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY")
+
+def call_openrouter_llm(question, context_text, api_key=API_KEY):
+    """
+    Fallback to OpenRouter/OpenAI compatible client. Returns plain string.
+    """
+    if not api_key:
+        raise RuntimeError("No API key set for OpenRouter/OpenAI fallback")
+
+    client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
+
+    system_prompt = (
+        "You are a professional business data analyst. Use only the dataset context provided. "
+        "If the requested information cannot be derived from the dataset context, respond exactly with: NOT_IN_DATASET. "
+        "Provide concise, factual, business-oriented answers, include units for numeric outputs."
+    )
+    user_prompt = f"Dataset context:\n{context_text}\n\nUser question:\n{question}"
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    response = client.chat.completions.create(
+        model="meta-llama/llama-3.1-8b-instruct",
+        messages=messages,
+        max_tokens=700,
+        temperature=0.0,
+    )
+    try:
+        answer = response.choices[0].message.content.strip()
+        return answer
+    except Exception:
+        return extract_autogen_text(response)
+
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 # ---------------- Main Streamlit UI (preserving all previous logic) ----------------
 st.set_page_config(page_title="📦 Supply Chain Forecasting + Smart Analyst Bot", layout="wide")
 st.title("📦 Supply Chain Forecasting Dashboard")
 
 st.markdown("""
 Upload your data to predict demand, spot performance trends, and get clear, actionable insights. 
+<<<<<<< HEAD
 The Smart Analyst Bot uses FAISS (RAG) and a data-query agent first, then AutoGen agents and LLM fallback.
+=======
+The Smart Analyst Bot uses FAISS (RAG) and a chat helper for data-specific answers.
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 """)
 
 # Tabs as before
@@ -1980,6 +2224,7 @@ with tabs[0]:
             st.dataframe(df, height=600)
             st.session_state.df_raw = df
 
+<<<<<<< HEAD
             # Add rebuild button and auto-build
             col1, col2 = st.columns([1, 4])
             with col1:
@@ -2018,6 +2263,16 @@ with tabs[0]:
                             st.error(f"Failed to build FAISS index: {e}")
                     except Exception as e2:
                         st.error(f"Failed to build FAISS index: {e} / {e2}")
+=======
+            with st.spinner("🔍 Building FAISS vector index for Smart Analyst Bot..."):
+                try:
+                    index, chunks = build_faiss_index(df)
+                    st.session_state.index = index
+                    st.session_state.chunks = chunks
+                    st.success("✅ FAISS index successfully rebuilt. Bot is now trained on your dataset!")
+                except Exception as e:
+                    st.error(f"Failed to build FAISS index: {e}")
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 
 # --- Forecast Tab ---
 with tabs[1]:
@@ -2087,7 +2342,11 @@ with tabs[1]:
             fig = go.Figure()
             fig.add_trace(go.Scatter(x=df_resampled["ds"], y=df_resampled["y"], mode="lines+markers", name="Actual"))
             fig.add_trace(go.Scatter(x=forecast["ds"], y=forecast["yhat"], mode="lines", name="Forecast"))
+<<<<<<< HEAD
             st.plotly_chart(fig, width='stretch')
+=======
+            st.plotly_chart(fig, use_container_width=True)
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
 
             st.write("### 🔍 Prophet Components (Trend, Weekly, Yearly)")
             try:
@@ -2113,6 +2372,7 @@ with tabs[1]:
     else:
         st.info("Please upload a dataset first in the 'Upload Data' tab.")
 
+<<<<<<< HEAD
 # --- Smart Analyst Bot --- (uses Data Query Agent first, then agents/RAG/LLM fallback)
 with tabs[2]:
     st.markdown("### 💬 Smart Analyst Bot (FAISS RAG + Data Query Agent + AutoGen agents)")
@@ -2189,3 +2449,104 @@ with tabs[2]:
 
                 except Exception as e:
                     st.error(f"❌ Error while processing: {e}")
+=======
+# --- Smart Analyst Bot ---
+with tabs[2]:
+    st.markdown("### 💬 Smart Analyst Bot (RAG + FAISS + chat_with_data)")
+
+    if "df_raw" not in st.session_state:
+        st.warning("⚠️ Please upload a dataset first.")
+    else:
+        import inspect
+        from chat_interface import chat_with_data, extract_autogen_text
+        from rag_helper import build_faiss_index, retrieve_similar
+        from llm_helper import call_openrouter_llm
+        import json
+
+        if "chat_history" not in st.session_state:
+            st.session_state.chat_history = []
+
+        user_query = st.text_input("Ask anything about your dataset or forecast:")
+        ask_button = st.button("Ask")
+
+        if user_query and (ask_button or user_query):
+            df_context = st.session_state.get("df_raw")
+            index = st.session_state.get("index")
+            chunks = st.session_state.get("chunks")
+
+            with st.spinner("🤔 Thinking..."):
+                response_text = None
+
+                # Try using chat_with_data (preferred)
+                try:
+                    sig = inspect.signature(chat_with_data)
+                    params = list(sig.parameters.keys())
+                    if len(params) >= 2 and params[0].lower() in ("df", "data", "dataset"):
+                        raw_resp = chat_with_data(df_context, user_query, index=index, texts=chunks)
+                    elif len(params) >= 2 and params[0].lower() in ("query", "question"):
+                        raw_resp = chat_with_data(user_query, df_context, index=index, texts=chunks)
+                    else:
+                        raw_resp = chat_with_data(df_context, user_query)
+                    response_text = extract_autogen_text(raw_resp)
+                except Exception as e:
+                    response_text = f"⚠️ chat_with_data failed: {e}"
+                    try:
+                        # fallback RAG + LLM
+                        dataset_summary = (
+                            f"The dataset has {df_context.shape[0]} rows and {df_context.shape[1]} columns: "
+                            + ", ".join(df_context.columns)
+                        )
+                        context_chunks = []
+                        if index is not None and chunks is not None:
+                            try:
+                                context_chunks = retrieve_similar(user_query, index, chunks)
+                            except Exception:
+                                pass
+                        else:
+                            try:
+                                idx, ch = build_faiss_index(df_context)
+                                st.session_state.index = idx
+                                st.session_state.chunks = ch
+                                context_chunks = retrieve_similar(user_query, idx, ch)
+                            except Exception:
+                                pass
+
+                        context_text = dataset_summary + "\n\n" + "\n\n".join(context_chunks[:5])
+                        llm_resp = call_openrouter_llm(user_query, context_text)
+                        response_text = extract_autogen_text(llm_resp)
+                    except Exception as e2:
+                        response_text = f"❌ Smart Analyst internal error: {e2}"
+
+            # Ensure text (no object leakage)
+            try:
+                if isinstance(response_text, (dict, list)):
+                    response_text = json.dumps(response_text, indent=2)
+                elif not isinstance(response_text, str):
+                    response_text = extract_autogen_text(response_text)
+                if response_text.startswith("<autogen") or "RunResponse" in response_text:
+                    response_text = extract_autogen_text(response_text)
+            except Exception:
+                pass
+
+            # Handle NOT_IN_DATASET signal
+            if "NOT_IN_DATASET" in str(response_text):
+                response_text = (
+                    "❌ The requested information is not available in the uploaded dataset.\n\n"
+                    "Suggestions:\n"
+                    "- Ensure your dataset has date/store/sales columns named clearly.\n"
+                    "- Ask a direct data question like 'sales on 2024-01-01'.\n"
+                    "- Upload a dataset with the required fields and try again."
+                )
+
+            # Record & Display
+            st.session_state.chat_history.append((user_query, response_text))
+            st.info(f"🤖 Smart Analyst:\n\n{response_text}")
+
+        # Display chat history
+        if st.session_state.chat_history:
+            st.markdown("### 🗨️ Chat History")
+            for q, a in reversed(st.session_state.chat_history):
+                st.markdown(f"**🧑 You:** {q}**")
+                st.markdown(f"**🤖 Smart Analyst:** {a}**")
+                st.markdown("---")
+>>>>>>> 64326a90577ee913f081b89a8c11308d1c1d624e
