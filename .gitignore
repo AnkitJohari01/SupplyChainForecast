@@ -26,3 +26,4 @@ __pycache__/
 # System folders
 .DS_Store
 Thumbs.db
+myenv/
