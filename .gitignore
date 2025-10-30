@@ -1,12 +1,28 @@
+# Python virtual environment
 venv/
+env/
+myenv/
+
+# Cache
 __pycache__/
 *.pyc
-*.pkl
-*.zip
-*.gz
-*.csv
-*.db
-*.faiss
-.DS_Store
+*.pyo
+*.pyd
+*.log
+
+# Streamlit cache and config
 .streamlit/
-.faiss_cache/
+
+# Data and model files
+*.csv
+*.xlsx
+*.zip
+*.tar
+*.gz
+*.pkl
+*.h5
+*.dll
+
+# System folders
+.DS_Store
+Thumbs.db
