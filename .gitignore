@@ -1,5 +1,12 @@
 venv/
 __pycache__/
 *.pyc
+*.pkl
+*.zip
+*.gz
+*.csv
+*.db
+*.faiss
 .DS_Store
-.env
+.streamlit/
+.faiss_cache/
